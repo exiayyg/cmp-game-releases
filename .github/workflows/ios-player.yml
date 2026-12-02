@@ -34,7 +34,7 @@ jobs:
           xcodebuild -project CMP.xcodeproj -scheme CMP -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath /tmp/cmp-build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build > /tmp/cmp-build.log || { tail -100 /tmp/cmp-build.log; exit 1; }
           app=/tmp/cmp-build/Build/Products/Release-iphoneos/CMP.app
           test -x "$app/CMP"
-          lipo -verify_arch arm64 "$app/CMP"
+          lipo "$app/CMP" -verify_arch arm64
           plutil -extract CFBundleSupportedPlatforms.0 raw "$app/Info.plist" | grep -Fx iPhoneOS
           mkdir -p "$GITHUB_WORKSPACE/output"
           ditto -c -k --keepParent "$app" "$GITHUB_WORKSPACE/output/CMP-native.zip"
