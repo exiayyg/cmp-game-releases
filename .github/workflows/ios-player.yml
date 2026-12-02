@@ -30,6 +30,8 @@ jobs:
           "$editor" --headless --editor --path . --import
           "$editor" --headless --path . --export-release iOS /tmp/cmp-export/CMP.xcodeproj
           cd /tmp/cmp-export
+          echo "c4a7f859aa8ae630f991a170a2eb7d8b3cc5daff0ba4445e143a0fe302d4d273  CMP.xcframework/ios-arm64/libgodot.a" | shasum -a 256 -c -
+          echo "3f0aba9dac0779b09950824b392469b62f8b1621691d646b44ab1c231a88e1fb  MoltenVK.xcframework/ios-arm64/libMoltenVK.a" | shasum -a 256 -c -
           xcodebuild -project CMP.xcodeproj -scheme CMP -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath /tmp/cmp-build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build > /tmp/cmp-build.log || { tail -100 /tmp/cmp-build.log; exit 1; }
           app=/tmp/cmp-build/Build/Products/Release-iphoneos/CMP.app
           test -x "$app/CMP"
