@@ -1,0 +1,7 @@
+config_version=5
+[application]
+config/name="CMP"
+run/main_scene="res://main.tscn"
+config/icon="res://icon.png"
+[display]
+window/handheld/orientation=4

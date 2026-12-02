@@ -1,0 +1,45 @@
+name: Build unsigned iPhone player
+on:
+  push:
+    branches: [codex/ios-personal-20261202]
+permissions:
+  contents: read
+jobs:
+  native:
+    if: github.event.repository.private == false
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch official Godot editor and templates
+        run: |
+          set -eu
+          base=https://github.com/godotengine/godot-builds/releases/download/4.7.1-stable
+          curl -fsSL --retry 2 "$base/Godot_v4.7.1-stable_macos.universal.zip" -o /tmp/editor.zip
+          curl -fsSL --retry 2 "$base/Godot_v4.7.1-stable_export_templates.tpz" -o /tmp/templates.zip
+          echo '86409db6200b6f8fd3230989c2d2002851f3dd18acf11d7bdbafddf5a0dd0f72  /tmp/templates.zip' | shasum -a 256 -c -
+          unzip -q /tmp/editor.zip -d /tmp/editor
+          dest="$HOME/Library/Application Support/Godot/export_templates/4.7.1.stable"
+          mkdir -p "$dest"
+          unzip -p /tmp/templates.zip templates/ios.zip > "$dest/ios.zip"
+      - name: Compile native iPhone executable
+        run: |
+          set -eu
+          mkdir -p /tmp/cmp-export
+          editor="$(find /tmp/editor -type f -path '*/Contents/MacOS/Godot' | head -1)"
+          "$editor" --headless --editor --path . --import
+          "$editor" --headless --path . --export-release iOS /tmp/cmp-export/CMP.xcodeproj
+          cd /tmp/cmp-export
+          xcodebuild -project CMP.xcodeproj -scheme CMP -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath /tmp/cmp-build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build > /tmp/cmp-build.log || { tail -100 /tmp/cmp-build.log; exit 1; }
+          app=/tmp/cmp-build/Build/Products/Release-iphoneos/CMP.app
+          test -x "$app/CMP"
+          lipo -verify_arch arm64 "$app/CMP"
+          plutil -extract CFBundleSupportedPlatforms.0 raw "$app/Info.plist" | grep -Fx iPhoneOS
+          mkdir -p "$GITHUB_WORKSPACE/output"
+          ditto -c -k --keepParent "$app" "$GITHUB_WORKSPACE/output/CMP-native.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cmp-native-iphone
+          path: output/CMP-native.zip
+          retention-days: 1
+          compression-level: 0
