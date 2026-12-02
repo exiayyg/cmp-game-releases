@@ -11,25 +11,22 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-      - name: Fetch official Godot editor and templates
+      - name: Fetch official Godot templates
         run: |
           set -eu
           base=https://github.com/godotengine/godot-builds/releases/download/4.7.1-stable
-          curl -fsSL --retry 2 "$base/Godot_v4.7.1-stable_macos.universal.zip" -o /tmp/editor.zip
           curl -fsSL --retry 2 "$base/Godot_v4.7.1-stable_export_templates.tpz" -o /tmp/templates.zip
           echo '86409db6200b6f8fd3230989c2d2002851f3dd18acf11d7bdbafddf5a0dd0f72  /tmp/templates.zip' | shasum -a 256 -c -
-          unzip -q /tmp/editor.zip -d /tmp/editor
-          dest="$HOME/Library/Application Support/Godot/export_templates/4.7.1.stable"
-          mkdir -p "$dest"
-          unzip -p /tmp/templates.zip templates/ios.zip > "$dest/ios.zip"
-      - name: Compile native iPhone executable
+          unzip -p /tmp/templates.zip templates/ios.zip > /tmp/ios.zip
+      - name: Compile exported Xcode target for iPhone
         run: |
           set -eu
           mkdir -p /tmp/cmp-export
-          editor="$(find /tmp/editor -type f -path '*/Contents/MacOS/Godot' | head -1)"
-          "$editor" --headless --editor --path . --import
-          "$editor" --headless --path . --export-release iOS /tmp/cmp-export/CMP.xcodeproj
           cd /tmp/cmp-export
+          unzip -q "$GITHUB_WORKSPACE/native-target.zip"
+          unzip -q /tmp/ios.zip 'libgodot.ios.release.xcframework/*' 'MoltenVK.xcframework/*'
+          mv libgodot.ios.release.xcframework CMP.xcframework
+          touch CMP.pck
           echo "c4a7f859aa8ae630f991a170a2eb7d8b3cc5daff0ba4445e143a0fe302d4d273  CMP.xcframework/ios-arm64/libgodot.a" | shasum -a 256 -c -
           echo "3f0aba9dac0779b09950824b392469b62f8b1621691d646b44ab1c231a88e1fb  MoltenVK.xcframework/ios-arm64/libMoltenVK.a" | shasum -a 256 -c -
           xcodebuild -project CMP.xcodeproj -scheme CMP -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath /tmp/cmp-build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build > /tmp/cmp-build.log || { tail -100 /tmp/cmp-build.log; exit 1; }
